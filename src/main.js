@@ -6,6 +6,7 @@ import {OutputPass} from '../lib/postprocessing/OutputPass.js';
 import {RoomEnvironment} from '../lib/environments/RoomEnvironment.js';
 import {animal,drink,coin,bubble,room,icon,DRINKS,GUESTS,VENUES} from './art.js';
 import {Sound} from './audio.js';
+import {check,apply,VERSION} from './update.js';
 const $=i=>document.getElementById(i),R=Math.random,clamp=T.MathUtils.clamp,lerp=T.MathUtils.lerp,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const snd=new Sound();
 const NIGHTS=[
@@ -102,7 +103,9 @@ const record=()=>{const n=S.score>save.best;save.best=Math.max(save.best,S.score
 function win(){S.mode='won';save.top=Math.max(save.top,S.n+1);const b=record();snd.duck(.25);snd.fx('win',1);for(let i=0;i<5;i++)setTimeout(()=>burst((R()-.5)*L,2.5,(R()-.5)*6,DRINKS[i%3].c,30,5),i*160);
   setTimeout(()=>panel('Last orders!',`Every guest served. ${S.score.toLocaleString('en-GB')} points${b?', a new best':''}. Next stop: ${VENUES[(S.n+1)%4].n.toLowerCase()}.`,`Open night ${S.n+2}`,()=>begin(S.n+1)),1500)}
 function over(){S.mode='over';const b=record();snd.duck(.15);snd.fx('lose',.9);setTimeout(()=>panel('Closing early',`You reached night ${S.n+1} with ${S.score.toLocaleString('en-GB')} points${b?', a new best':`. Best so far: ${save.best.toLocaleString('en-GB')}`}.`,'Try this night again',()=>begin(S.n,true)),1300)}
-function title(){S.mode='title';clear();S.n=0;S.cfg=night(0);build();S.lane=1;S.at=S.goal=1;frame();document.body.dataset.mode='title';$('best').textContent=save.best?`Best score ${save.best.toLocaleString('en-GB')}`:'';
+// refresh only at the front door, never in the middle of a night
+const fresh=async()=>{if(!await check())return;if(S.mode==='title')apply();else if(S.mode==='play'&&!S.told.u){S.told.u=1;hint('New version ready. It loads when you go back to the front door')}};
+function title(){if(apply())return;S.mode='title';clear();S.n=0;S.cfg=night(0);build();S.lane=1;S.at=S.goal=1;frame();document.body.dataset.mode='title';$('best').textContent=save.best?`Best score ${save.best.toLocaleString('en-GB')}`:'';
   $('nights').replaceChildren(...Array.from({length:Math.min(save.top+1,8)},(_,i)=>{const e=document.createElement('button');e.textContent=i+1;e.setAttribute('aria-label','Start at night '+(i+1));e.onclick=()=>{snd.start();begin(i,true)};return e}));$('nw').hidden=save.top<1;
   for(let i=0;i<5;i++){spawn();const g=S.guests.at(-1);g.lane=i%3;g.t=.12+R()*.2+(i>2?.35:0)}S.made=0}
 let paused=false;function pause(v){if(S.mode!=='play'&&v)return;paused=v;$('pause').hidden=!v;snd.sleep(v)}
@@ -143,6 +146,7 @@ for(const e of['pointerup','touchend','click','keydown'])addEventListener(e,()=>
 $('play').onclick=()=>{snd.start();begin(0,true)};$('home').onclick=()=>{snd.duck(.62);title()};$('pz').onclick=()=>pause(true);$('res').onclick=()=>pause(false);$('quit').onclick=()=>{pause(false);title()};
 $('snd').onclick=()=>{snd.start();const o=snd.toggle();$('snd').setAttribute('aria-pressed',o);$('snd').setAttribute('aria-label',o?'Sound on':'Sound off')};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(S.mode==='play')pause(true);else snd.sleep(true)}else if(!paused)snd.sleep(false)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()});$('ver').textContent='Version '+VERSION;fresh();
 addEventListener('resize',()=>{size();if(rm){build();frame()}});document.addEventListener('contextmenu',e=>e.target.closest('button,canvas')&&e.preventDefault());
 Promise.race([document.fonts?.load('40px Limelight').catch(()=>{}),new Promise(r=>setTimeout(r,1500))]).then(()=>{size();title();requestAnimationFrame(loop)}).catch(e=>{$('err').hidden=false;console.error(e)});
 window.velvetOtter={snd,q:v=>{q=v;size();frame()},S,serve,go,move,encore,step,begin,rn}; // for testing in the console
