@@ -10,11 +10,11 @@ import {check,apply,VERSION} from './update.js';
 const $=i=>document.getElementById(i),R=Math.random,clamp=T.MathUtils.clamp,lerp=T.MathUtils.lerp,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const snd=new Sound();
 const NIGHTS=[
- {lanes:3,kinds:1,quota:12,speed:.05,every:3.1,twice:0,tune:'uptown'},
- {lanes:4,kinds:2,quota:18,speed:.052,every:2.7,twice:0,tune:'afterhours'},
- {lanes:4,kinds:3,quota:24,speed:.056,every:2.1,twice:.15,tune:'uptown'},
- {lanes:5,kinds:3,quota:30,speed:.06,every:1.75,twice:.25,tune:'afterhours'}];
-const night=n=>{const b=NIGHTS[Math.min(n,3)],x=Math.max(0,n-3);return{...b,quota:b.quota+x*4,speed:b.speed*(1+x*.1),every:b.every/(1+x*.1),tune:n%2?'afterhours':'uptown',venue:n%4}};
+ {lanes:3,kinds:1,quota:12,speed:.05,every:3.1,twice:0},
+ {lanes:4,kinds:2,quota:18,speed:.052,every:2.7,twice:0},
+ {lanes:4,kinds:3,quota:24,speed:.056,every:2.1,twice:.15},
+ {lanes:5,kinds:3,quota:30,speed:.056,every:2.0,twice:.25}];
+const night=n=>{const b=NIGHTS[Math.min(n,3)],x=Math.min(12,Math.max(0,n-3)),venue=n%VENUES.length;return{...b,quota:b.quota+Math.min(x,5)*2,speed:b.speed*(1+x*.022),every:b.every/(1+x*.025),tune:VENUES[venue].tune,venue}};
 let save={best:0,top:0};try{save={...save,...JSON.parse(localStorage.getItem('velvet-otter')||'{}')}}catch{}
 const keep=()=>{try{localStorage.setItem('velvet-otter',JSON.stringify(save))}catch{}};
 
@@ -63,7 +63,7 @@ function begin(n,fresh){
   clear();if(fresh){S.score=0;S.hearts=4}else S.hearts=Math.min(4,S.hearts+1);
   Object.assign(S,{mode:'play',n,cfg:night(n),combo:1,meter:0,encore:0,lane:1,at:1,goal:1,made:0,done:0,next:.4,time:0,queue:null,cool:0});
   build();frame();snd.music(S.cfg.tune);snd.duck(.62);document.body.dataset.mode='play';for(let k=0;k<3;k++)$('d'+k).hidden=k>=S.cfg.kinds;
-  hint(`Night ${n+1}: ${VENUES[S.cfg.venue].n}`,2300);if(n===0){S.told={};setTimeout(()=>S.mode==='play'&&tell('a','Hop to a guest’s counter, then tap the glass to slide a drink'),2500)}hud()}
+  hint(`${VENUES[S.cfg.venue].n}: ${VENUES[S.cfg.venue].m}`,2300);if(n===0){S.told={};setTimeout(()=>S.mode==='play'&&tell('a','Hop to a guest’s counter, then tap the glass to slide a drink'),2500)}hud()}
 function hud(){$('score').textContent=S.score.toLocaleString('en-GB');$('hearts').textContent='♥'.repeat(S.hearts)+'♡'.repeat(4-S.hearts);$('hearts').setAttribute('aria-label',S.hearts+' lives left');$('prog').style.width=100*S.done/S.cfg.quota+'%';$('left').textContent=`Night ${S.n+1} · ${S.done}/${S.cfg.quota} served`;$('combo').textContent=S.combo>1?'×'+S.combo:'';$('encore').style.setProperty('--m',S.encore>0?100:S.meter/12*100+'%');$('encore').disabled=S.meter<12||S.encore>0;$('encore').textContent=S.encore>0?'Band solo!':S.meter>=12?'Encore!':'Encore'}
 const pts4=(p,x,z,l='')=>{const v=p*S.combo*(S.encore>0?2:1);S.score+=v;pop((l&&l+' ')+'+'+v,x,2.1,z,l?'gold':'')};
 function hurt(x,z,why){S.hearts--;S.combo=1;snd.fx('smash',.9);burst(x,1.1,z,'#cfeaff',30,4);shake=calm?0:.35;pop(why,x,1.9,z,'bad');navigator.vibrate?.(60);hud();if(S.hearts<=0)over()}
@@ -101,12 +101,12 @@ function step(dt){
 function panel(t,p,b,cb){$('pt').textContent=t;$('pp').textContent=p;$('pb').textContent=b;$('pb').onclick=cb;document.body.dataset.mode='panel'}
 const record=()=>{const n=S.score>save.best;save.best=Math.max(save.best,S.score);keep();return n};
 function win(){S.mode='won';save.top=Math.max(save.top,S.n+1);const b=record();snd.duck(.25);snd.fx('win',1);for(let i=0;i<5;i++)setTimeout(()=>burst((R()-.5)*L,2.5,(R()-.5)*6,DRINKS[i%3].c,30,5),i*160);
-  setTimeout(()=>panel('Last orders!',`Every guest served. ${S.score.toLocaleString('en-GB')} points${b?', a new best':''}. Next stop: ${VENUES[(S.n+1)%4].n.toLowerCase()}.`,`Open night ${S.n+2}`,()=>begin(S.n+1)),1500)}
+  setTimeout(()=>panel('Last orders!',`Every guest served. ${S.score.toLocaleString('en-GB')} points${b?', a new best':''}. Next stop: ${VENUES[(S.n+1)%VENUES.length].n}, with ${VENUES[(S.n+1)%VENUES.length].m.toLowerCase()}.`,`Open night ${S.n+2}`,()=>begin(S.n+1)),1500)}
 function over(){S.mode='over';const b=record();snd.duck(.15);snd.fx('lose',.9);setTimeout(()=>panel('Closing early',`You reached night ${S.n+1} with ${S.score.toLocaleString('en-GB')} points${b?', a new best':`. Best so far: ${save.best.toLocaleString('en-GB')}`}.`,'Try this night again',()=>begin(S.n,true)),1300)}
 // refresh only at the front door, never in the middle of a night
 const fresh=async()=>{if(!await check())return;if(S.mode==='title')apply();else if(S.mode==='play'&&!S.told.u){S.told.u=1;hint('New version ready. It loads when you go back to the front door')}};
 function title(){if(apply())return;S.mode='title';clear();S.n=0;S.cfg=night(0);build();S.lane=1;S.at=S.goal=1;frame();document.body.dataset.mode='title';$('best').textContent=save.best?`Best score ${save.best.toLocaleString('en-GB')}`:'';
-  $('nights').replaceChildren(...Array.from({length:Math.min(save.top+1,8)},(_,i)=>{const e=document.createElement('button');e.textContent=i+1;e.setAttribute('aria-label','Start at night '+(i+1));e.onclick=()=>{snd.start();begin(i,true)};return e}));$('nw').hidden=save.top<1;
+  $('nights').replaceChildren(...VENUES.map((v,i)=>{const e=document.createElement('button'),open=i<=save.top,a=document.createElement('b'),m=document.createElement('span');a.textContent=v.n;m.textContent=open?v.m:'Locked';e.append(a,m);e.disabled=!open;e.style.background=`linear-gradient(#0000 35%,#12061fdd),linear-gradient(${v.a},${v.b})`;e.onclick=()=>{snd.start();begin(i,true)};return e}));
   for(let i=0;i<5;i++){spawn();const g=S.guests.at(-1);g.lane=i%3;g.t=.12+R()*.2+(i>2?.35:0)}S.made=0}
 let paused=false;function pause(v){if(S.mode!=='play'&&v)return;paused=v;$('pause').hidden=!v;snd.sleep(v)}
 
@@ -149,4 +149,4 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){if(S.mode=
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()});$('ver').textContent='Version '+VERSION;fresh();
 addEventListener('resize',()=>{size();if(rm){build();frame()}});document.addEventListener('contextmenu',e=>e.target.closest('button,canvas')&&e.preventDefault());
 Promise.race([document.fonts?.load('40px Limelight').catch(()=>{}),new Promise(r=>setTimeout(r,1500))]).then(()=>{size();title();requestAnimationFrame(loop)}).catch(e=>{$('err').hidden=false;console.error(e)});
-window.velvetOtter={snd,q:v=>{q=v;size();frame()},S,serve,go,move,encore,step,begin,rn}; // for testing in the console
+window.velvetOtter={save,title,snd,q:v=>{q=v;size();frame()},S,serve,go,move,encore,step,begin,rn}; // for testing in the console

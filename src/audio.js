@@ -1,5 +1,6 @@
 // Music and effects. Both tunes are arranged from recordings of real instruments (see CREDITS.md).
-const TUNES={uptown:{len:91.42857142857143,beat:60/126},afterhours:{len:68.57142857142857,beat:60/112}};
+// length in seconds and beat in seconds; the game scores against the beat
+const TUNES={uptown:{len:192*60/126,beat:60/126},afterhours:{len:128*60/112,beat:60/112},lanterns:{len:128*60/120,beat:60/120},snowfall:{len:144*60/138,beat:60/138},driftwood:{len:128*60/144,beat:60/144},dusty:{len:128*60/116,beat:60/116},mirrorball:{len:128*60/118,beat:60/118},quayside:{len:128*60/112,beat:60/112}};
 const PAD=.25,FX=['clink','till','smash','slide','hop','win','lose','encore'];
 export class Sound{
   constructor(){this.buf={};this.on=true;this.t0=0;this.beat=.5;this.off=0}
@@ -21,6 +22,7 @@ export class Sound{
   async music(n){
     if(!this.ctx||this.cur===n)return;this.cur=n;const b=await this.load(n);if(!b){if(this.cur===n)this.cur=null;return}if(this.cur!==n)return;
     const c=this.ctx,t=c.currentTime,T=TUNES[n],g=c.createGain(),s=c.createBufferSource();
+    for(const k in TUNES)if(k!==n)delete this.buf[k]; // keep only the tune in use, decoded audio is large
     if(this.src){this.srcG.gain.setTargetAtTime(0,t,.25);this.src.stop(t+1.5)}
     s.buffer=b;s.loop=true;s.loopStart=PAD;s.loopEnd=PAD+T.len;s.connect(g);g.connect(this.mg);
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+.5);s.start(t,PAD);
