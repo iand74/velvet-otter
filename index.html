@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>The Velvet Otter</title>
+<meta name="claude:search" content="A 3D arcade game set in a riverside jazz bar. You are an otter bartender: hop between long counters, slide the right drink to each animal guest, catch the empties and run out for tips, scoring more by serving on the beat of the music. A bar-serving, drink-sliding arcade game for phone and desktop.">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="manifest" href="./manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Velvet Otter"><meta name="theme-color" content="#1a0b2e">
+<style>
+@font-face{font-family:Limelight;src:url(./fonts/limelight.woff2)}
+@font-face{font-family:"Josefin Sans";font-weight:400;src:url(./fonts/josefin-400.woff2)}
+@font-face{font-family:"Josefin Sans";font-weight:600;src:url(./fonts/josefin-600.woff2)}
+@font-face{font-family:"Josefin Sans";font-weight:700;src:url(./fonts/josefin-700.woff2)}
+:root{--b:0}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#1a0b2e;color:#fff4e4;color-scheme:dark;font:600 17px/1.4 "Josefin Sans",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+[hidden]{display:none!important}button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:none}button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#c{position:fixed;inset:0;width:100%;height:100%}
+#hud{position:fixed;inset:0 0 auto;display:grid;grid-template-columns:1fr auto auto;gap:0 8px;padding:10px 12px;align-items:center;pointer-events:none;background:linear-gradient(#12061fd9,#12061f00)}
+#hud button{pointer-events:auto;width:44px;height:44px;border-radius:50%;background:#2a1238cc;display:grid;place-items:center}#hud svg{width:22px;height:22px;fill:none;stroke:#fff4e4;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#score{font:34px/1 Limelight,serif;font-variant-numeric:tabular-nums}#combo{font:26px/1 Limelight,serif;color:#ffd24a;margin-left:8px}
+#hearts{color:#ff5d7e;letter-spacing:2px;font:20px/1 system-ui}#row{grid-column:1/-1;display:flex;gap:12px;align-items:center;font-size:15px;margin-top:5px}#bar{flex:1;height:6px;border-radius:9px;background:#fff3;overflow:hidden}#prog{height:100%;width:0;background:#ffd24a;transition:width .3s}
+#snd[aria-pressed=false] .w{display:none}#snd[aria-pressed=true] .x{display:none}
+#pad{position:fixed;inset:auto 0 0;padding:0 12px 14px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}#pad button{pointer-events:auto}
+#mv{display:grid;gap:8px}#mv button{width:68px;height:62px;border-radius:20px;background:#2a1238d9;box-shadow:inset 0 0 0 2px #fff3}#mv svg{width:30px;fill:none;stroke:#fff4e4;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+#rt{display:grid;gap:10px;justify-items:end}#dr{display:flex;gap:8px}
+.d{position:relative;width:min(80px,20.5vw);height:88px;border-radius:26px;padding:0 0 6px;background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--c) 55%,#2a1238),#2a1238 85%);box-shadow:0 0 0 calc(2px + var(--b)*4px) var(--c),0 0 calc(var(--b)*26px) var(--c);font-size:15px;line-height:1}.d canvas{width:62px;height:62px;display:block;margin:0 auto -4px;pointer-events:none}.d.hit{animation:hit .16s}@keyframes hit{40%{transform:scale(.86)}}
+#encore{min-width:128px;height:44px;border-radius:22px;background:linear-gradient(90deg,#c2255c var(--m,0%),#2a1238d9 var(--m,0%));box-shadow:inset 0 0 0 2px #fff3}#encore:not(:disabled){background:#ffd24a;color:#3a1230;transform:scale(calc(1 + var(--b)*.07))}
+#hint{position:fixed;bottom:208px;left:50%;translate:-50% 0;width:max-content;max-width:88vw;padding:10px 18px;border-radius:20px;background:#fff4e4;color:#3a1230;text-align:center;text-wrap:balance;opacity:0;transition:opacity .25s;pointer-events:none}#hint.on{opacity:1}
+#pops b{position:fixed;translate:-50% -50%;font:24px/1 Limelight,serif;text-shadow:0 2px 6px #000,0 0 2px #000;animation:pop .95s ease-out both;pointer-events:none;white-space:nowrap}#pops .gold{color:#ffd24a;font-size:28px}#pops .bad{color:#ff9aa8}@keyframes pop{0%{opacity:0;transform:translateY(14px) scale(.6)}15%{opacity:1;transform:scale(1.12)}30%{transform:none}100%{opacity:0;transform:translateY(-44px)}}
+.ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:flex-end;gap:14px;padding:24px 20px 30px;text-align:center;background:linear-gradient(#1a0b2e00 20%,#1a0b2ee6 62%,#1a0b2e)}
+[data-mode=title] #title,[data-mode=panel] #panel{display:flex}[data-mode=title] :is(#hud,#pad),[data-mode=panel] #pad{display:none}#pause{display:flex;justify-content:center;background:#1a0b2ee6}
+h1,h2{font:400 clamp(44px,13vw,84px)/.95 Limelight,serif;margin:0;text-wrap:balance}h2{font-size:clamp(38px,10vw,60px)}.ov p{margin:0;max-width:34em;text-wrap:pretty;font-weight:400;font-size:18px}
+.go{min-width:220px;height:62px;padding:4px 30px 0;border-radius:31px;background:#ffd24a;color:#3a1230;font-size:23px;font-weight:700}.go:active{transform:scale(.96)}.sub{background:none;min-height:44px;text-decoration:underline;text-underline-offset:4px}
+#nights{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:6px}#nights button{width:44px;height:44px;border-radius:14px;background:#5a2150;padding-top:3px}
+.fine{font-size:14px!important;opacity:.8}.fine a{color:inherit}
+@media(orientation:landscape){#mv{gap:10px}.d{width:74px}#dr{flex-direction:column-reverse}#rt{grid-auto-flow:row}.d{height:72px}.d canvas{width:50px;height:50px}#hint{top:70px;bottom:auto}.ov{justify-content:center;background:#1a0b2eb0}}
+@media(orientation:landscape) and (max-height:480px){.d{height:58px;width:92px;display:flex;align-items:center;font-size:14px}.d canvas{width:42px;height:42px;margin:0}#row{margin-top:0}h1{font-size:46px}.ov{gap:8px;padding:10px 20px}.ov p{font-size:16px}.go{height:50px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;transition:none!important}#pops b{animation:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script></head>
+<body data-mode="title">
+<canvas id="c"></canvas>
+<div id="hud"><div><span id="score">0</span><span id="combo"></span><div id="hearts" role="img"></div></div>
+<button id="snd" aria-label="Sound on" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="x" d="m17 10 5 5m0-5-5 5"/></svg></button>
+<button id="pz" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+<div id="row"><span id="left"></span><div id="bar"><div id="prog"></div></div></div></div>
+<div id="hint" role="status"></div><div id="pops" aria-hidden="true"></div>
+<div id="pad"><div id="mv"><button id="up" aria-label="Move up a counter"><svg viewBox="0 0 30 30"><path d="m6 19 9-9 9 9"/></svg></button><button id="dn" aria-label="Move down a counter"><svg viewBox="0 0 30 30"><path d="m6 11 9 9 9-9"/></svg></button></div>
+<div id="rt"><button id="encore" disabled>Encore</button><div id="dr"><button class="d" id="d0" style="--c:#ffab2e"><canvas width="128" height="128"></canvas>Amber</button><button class="d" id="d1" style="--c:#ff4f86"><canvas width="128" height="128"></canvas>Rose</button><button class="d" id="d2" style="--c:#3df0b0"><canvas width="128" height="128"></canvas>Mint</button></div></div></div>
+<section class="ov" id="title"><img src="./icon-192.png" alt="" width="84" height="84" style="border-radius:20px;box-shadow:0 6px 24px #0009"><h1>The Velvet Otter</h1><p>Hop between the counters, slide each guest the drink they want, then catch the empties. Serve on the beat to multiply your score.</p>
+<button class="go" id="play">Open the bar</button><div id="nw">Or start at night<div id="nights"></div></div><div id="best"></div>
+<p class="fine">Music arranged from real instrument recordings: <a href="https://github.com/nbrosowsky/tonejs-instruments">tonejs-instruments</a> (CC BY 3.0, edited) and Sonic Pi drums (CC0).</p></section>
+<section class="ov" id="panel"><h2 id="pt"></h2><p id="pp"></p><button class="go" id="pb"></button><button class="sub" id="home">Back to the front door</button></section>
+<section class="ov" id="pause" hidden><h2>On a break</h2><button class="go" id="res">Back to the bar</button><button class="sub" id="quit">Close up for tonight</button></section>
+<p id="err" class="ov" style="display:flex;justify-content:center" hidden>This device couldn’t start the 3D graphics. Try another browser with WebGL turned on.</p>
+<script type="module" src="./src/main.js"></script>
+</body></html>
