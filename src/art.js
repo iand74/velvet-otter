@@ -99,6 +99,9 @@ export const VENUES=[
  {n:'Dusty mesa',m:'Country two-step',tune:'dusty',a:'#5a1f3a',b:'#ff8f45',c:'#ffd98a',led:'#ffb52e',neon:'#ff4e36',w:0,sc:2,wood:['#9a5a2c','#4a220c'],panel:['#3a160c','#94451f'],floor:['b',22,45,17],prop:'cactus',band:['hedgehog','badger','fox'],lead:'fiddle'},
  {n:'Mirrorball club',m:'Disco',tune:'mirrorball',a:'#12063a',b:'#5b1fae',c:'#5df0ff',led:'#c04bff',neon:'#3df0ff',w:0,sc:0,wood:['#2b2440','#0d0a18'],panel:['#1a0a3a','#6a28c8'],floor:['d',265,45,13],prop:'ball',band:['rabbit','fox','frog'],lead:'horn'},
  {n:'Harbour lights',m:'Folk jig',tune:'quayside',a:'#0d2c3f',b:'#4f8f8a',c:'#ffd98a',led:'#7be06a',neon:'#ffc83d',w:0,sc:3,wood:['#5f3a1e','#23120a'],panel:['#0c2a22','#1f6a48'],floor:['b',28,30,12],prop:'barrel',band:['badger','heron','fox'],lead:'fiddle'}];
+// the homecoming party after the last bar
+export const FINALE={n:'Homecoming',m:'Big band',tune:'curtaincall',a:'#0b0a38',b:'#7a2a8c',c:'#ffd27a',led:'#ffd24a',neon:'#ffb52e',w:0,sc:0,wood:['#74381d','#2a0f08'],panel:['#3a0a24','#b02a52'],floor:['d',300,45,13],prop:'',band:['badger','frog','fox'],lead:'horn'};
+export const venue=i=>i===8?FINALE:VENUES[i];
 const floorTex=(k,H,S_,L_)=>canvasTex(512,512,(x,w,h)=>{const c=d=>`hsl(${H+Math.random()*8} ${S_}% ${L_+d}%)`;x.fillStyle=c(-2);x.fillRect(0,0,w,h);
   if(k==='h')for(let i=-1;i<9;i++)for(let j=-1;j<17;j++){x.save();x.translate(i*64+(j%2?32:0),j*32);x.rotate(j%2?.785:-.785);x.fillStyle=c(Math.random()*3);x.fillRect(-44,-10,86,20);x.restore()}
   if(k==='b')for(let j=0;j<8;j++){let q=-Math.random()*200;while(q<w){const l=160+Math.random()*180;x.fillStyle=c(Math.random()*5);x.fillRect(q,j*64,l-3,61);q+=l}}
@@ -115,7 +118,7 @@ function props(V,o,g,up,X,back){
   if(V.prop==='barrel'){const b=M('#7a4522'),h=new T.MeshStandardMaterial({color:'#c9a25a',metalness:1,roughness:.35});for(const[x,y]of[[xs[0],0],[xs[0]+.95,0],[xs[0]+.47,.95],[xs[2],0]]){const e=put(S(.52),b,x,y+.48,z);e.scale.set(.88,.94,.88);put(C(.36,.36,.03),b,x,y+.94,z);for(const k of[.25,.7])put(new T.TorusGeometry(.42,.03,6,24),h,x,y+k,z,1.57)}}
 }
 export function room(o){ // o: {lanes,L,gap,venue}
-  const g=new T.Group(),V=VENUES[o.venue],X=o.L/2,zs=[],up=[],led=[];
+  const g=new T.Group(),V=venue(o.venue),fin=o.venue===8,X=o.L/2,zs=[],up=[],led=[];
   const add=(q,m,p,r,sh)=>{const e=new T.Mesh(q,m);if(p)e.position.set(...p);if(r)e.rotation.set(...r);if(sh)e.castShadow=true;g.add(e);return e};
   const z0=-(o.lanes-1)*o.gap/2,back=z0-4.6;for(let i=0;i<o.lanes;i++)zs.push(z0+i*o.gap);
   const floor=add(new T.PlaneGeometry(70,60),new T.MeshPhysicalMaterial({map:floorTex(...V.floor),roughness:V.floor[0]==='s'?.95:.38,clearcoat:V.floor[0]==='s'?0:.6,clearcoatRoughness:.4,envMapIntensity:.55}),[0,0,0],[-Math.PI/2,0,0]);floor.receiveShadow=true;
@@ -134,13 +137,13 @@ export function room(o){ // o: {lanes,L,gap,venue}
     add(new T.PlaneGeometry(1.1,.9),new T.MeshBasicMaterial({color:V.led,transparent:true,opacity:.16,blending:T.AdditiveBlending,depthWrite:false}),[-X-.45,.02,z-.85],[-Math.PI/2,0,0]);
   });
   const sky=new T.ShaderMaterial({uniforms:{t:{value:0},wx:{value:V.w},sc:{value:V.sc},a:{value:new T.Color(V.a)},b:{value:new T.Color(V.b)},c:{value:new T.Color(V.c)}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:SKY,toneMapped:false});
-  const W=Math.max(30,o.L*2.4);add(new T.PlaneGeometry(W,W/3),sky,[0,W/6-1.6,back-1.6]);up.push(t=>sky.uniforms.t.value=t);
+  const W=fin?44:Math.max(30,o.L*2.4);add(new T.PlaneGeometry(W,W/3),sky,[0,W/6-1.6,back-1.6]);up.push(t=>sky.uniforms.t.value=t);
   const dark=new T.MeshStandardMaterial({color:'#1a0d1c',roughness:.4,metalness:.4});
   add(new T.BoxGeometry(W,.7,.3),sideM,[0,.35,back]);add(new T.BoxGeometry(W,.08,.5),brass,[0,.72,back]);
-  for(let x=-W/2;x<=W/2;x+=3)add(new T.BoxGeometry(.12,9,.12),dark,[x,4.5,back],0);
+  if(!fin)for(let x=-W/2;x<=W/2;x+=3)add(new T.BoxGeometry(.12,9,.12),dark,[x,4.5,back],0);
   // neon sign, drawn for this bar
   const neon=canvasTex(1024,300,(x,w,h)=>{x.textAlign='center';x.font='110px Limelight, "Josefin Sans", serif';x.lineJoin='round';for(const[l,a]of[[26,.12],[12,.28]]){x.lineWidth=l;x.globalAlpha=a;x.strokeStyle=V.neon;x.strokeText('Velvet Otter',w/2,180)}x.globalAlpha=1;x.lineWidth=6;x.strokeStyle=V.neon;x.strokeText('Velvet Otter',w/2,180);x.fillStyle='#fff5ea';x.fillText('Velvet Otter',w/2,180);x.beginPath();x.moveTo(180,235);x.bezierCurveTo(400,275,600,205,850,240);x.stroke()});
-  const nw=Math.min(o.L*.62,7.5),sg=add(new T.PlaneGeometry(nw,nw*.293),new T.MeshBasicMaterial({map:neon,transparent:true,depthWrite:false,toneMapped:false}),[o.L*.14,3.05,back+.35]);up.push((t,b)=>sg.material.color.setScalar(1.05+.35*Math.max(0,1-b*3)));
+  const nw=fin?7:Math.min(o.L*.62,7.5),sg=add(new T.PlaneGeometry(nw,nw*.293),new T.MeshBasicMaterial({map:neon,transparent:true,depthWrite:false,toneMapped:false}),fin?[0,4.5,back+.35]:[o.L*.14,3.05,back+.35]);up.push((t,b)=>sg.material.color.setScalar(1.05+.35*Math.max(0,1-b*3)));
   // string lights
   const N=26,bulbs=new T.InstancedMesh(S(.07),new T.MeshBasicMaterial({color:'#ffcf87',toneMapped:false}),N),M=new T.Matrix4();for(let i=0;i<N;i++){const u=i/(N-1);bulbs.setMatrixAt(i,M.makeTranslation((u-.5)*W*.8,4.6-Math.abs(Math.sin(u*Math.PI*4))*.7,back+.7))}g.add(bulbs);
   // the band
@@ -158,5 +161,5 @@ export function room(o){ // o: {lanes,L,gap,venue}
   // lights
   g.add(new T.HemisphereLight('#ffe6d8','#4a2438',1.0));
   const key=new T.DirectionalLight('#ffe0b8',2.5);key.position.set(5,13,7);key.castShadow=true;key.shadow.mapSize.set(2048,2048);const r=Math.max(X+3,o.lanes*o.gap/2+4);Object.assign(key.shadow.camera,{left:-r,right:r,top:r,bottom:-r,near:1,far:36});key.shadow.bias=-.0006;key.shadow.normalBias=.03;key.shadow.radius=4;g.add(key);
-  for(const[x,z,c]of[[-X,0,V.led],[X,z0,V.neon],[-o.L*.25,back+2,'#ffb060']]){const p=new T.PointLight(c,13,14,1.5);p.position.set(x,3.2,z);g.add(p)}
+  for(const[x,z,c]of[[-X,0,V.led],[X,z0,V.neon],[-o.L*.25,back+2,'#ffb060']]){const p=new T.PointLight(c,fin?3:13,14,1.5);p.position.set(x,3.2,z);g.add(p)}
   return{g,zs,up,led,back,key}}

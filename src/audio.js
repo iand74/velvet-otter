@@ -1,6 +1,6 @@
 // Music and effects. Both tunes are arranged from recordings of real instruments (see CREDITS.md).
 // length in seconds and beat in seconds; the game scores against the beat
-const TUNES={uptown:{len:192*60/126,beat:60/126},afterhours:{len:128*60/112,beat:60/112},lanterns:{len:128*60/120,beat:60/120},snowfall:{len:144*60/138,beat:60/138},driftwood:{len:128*60/144,beat:60/144},dusty:{len:128*60/116,beat:60/116},mirrorball:{len:128*60/118,beat:60/118},quayside:{len:128*60/112,beat:60/112}};
+const TUNES={curtaincall:{len:48,beat:60/160},uptown:{len:192*60/126,beat:60/126},afterhours:{len:128*60/112,beat:60/112},lanterns:{len:128*60/120,beat:60/120},snowfall:{len:144*60/138,beat:60/138},driftwood:{len:128*60/144,beat:60/144},dusty:{len:128*60/116,beat:60/116},mirrorball:{len:128*60/118,beat:60/118},quayside:{len:128*60/112,beat:60/112}};
 const PAD=.25,FX=['clink','till','smash','slide','hop','win','lose','encore'];
 export class Sound{
   constructor(){this.buf={};this.on=true;this.t0=0;this.beat=.5;this.off=0}
