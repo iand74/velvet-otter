@@ -63,5 +63,6 @@ h1,h2{font:400 clamp(44px,13vw,84px)/.95 Limelight,serif;margin:0;text-wrap:bala
 <section id="fin"><h1>Tour complete!</h1><div><span id="fs"></span><button class="go" id="fb"></button><button class="sub" id="fh">Back to the front door</button></div></section>
 <div id="cur"><div id="card" role="status"><h2 id="ch"></h2><p id="cp"></p><p id="cl"></p><div id="stops" aria-hidden="true"></div></div></div>
 <p id="err" class="ov" style="display:flex;justify-content:center" hidden>This device couldn’t start the 3D graphics. Try another browser with WebGL turned on.</p>
+<script>addEventListener("error",()=>{if(!window.velvetOtter)document.getElementById("err").hidden=false})</script>
 <script type="module" src="./src/main.js"></script>
 </body></html>

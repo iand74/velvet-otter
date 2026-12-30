@@ -1,8 +1,4 @@
 import * as T from 'three';
-import {EffectComposer} from '../lib/postprocessing/EffectComposer.js';
-import {RenderPass} from '../lib/postprocessing/RenderPass.js';
-import {UnrealBloomPass} from '../lib/postprocessing/UnrealBloomPass.js';
-import {OutputPass} from '../lib/postprocessing/OutputPass.js';
 import {RoomEnvironment} from '../lib/environments/RoomEnvironment.js';
 import {animal,drink,coin,bubble,room,icon,DRINKS,GUESTS,VENUES,venue} from './art.js';
 import {Sound} from './audio.js';
@@ -21,15 +17,19 @@ const keep=()=>{try{localStorage.setItem('velvet-otter',JSON.stringify(save))}ca
 // ---- renderer
 const rn=new T.WebGLRenderer({canvas:$('c'),antialias:true,powerPreference:'high-performance'});
 rn.toneMapping=T.ACESFilmicToneMapping;rn.toneMappingExposure=1.05;rn.shadowMap.enabled=true;rn.shadowMap.type=T.PCFShadowMap;
-const sc=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.5,120);sc.environment=new T.PMREMGenerator(rn).fromScene(new RoomEnvironment(),.04).texture;sc.environmentIntensity=.5;
-const comp=new EffectComposer(rn,new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,samples:4}));comp.addPass(new RenderPass(sc,cam));const bloom=new UnrealBloomPass(new T.Vector2(4,4),.08,.3,1);comp.addPass(bloom);comp.addPass(new OutputPass());
-// quality steps drop glow, then shadows, and only then a little resolution
-const STEPS=[2.5,2.25,2,1.7];let q=0;
+const sc=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.5,120);
+function light(){const g=new T.PMREMGenerator(rn);sc.environment=g.fromScene(new RoomEnvironment(),.04).texture;g.dispose()}light();sc.environmentIntensity=.5;
+// quality steps trim resolution slightly, then drop shadows
+const STEPS=[2.25,2,1.8,1.6];let q=0;
 let W,H,L,gap,camP=new T.Vector3(),shake=0,rm,otter;
 function layout(){ // counters are shorter and further apart on a tall phone
   const lanes=S.cfg.lanes,port=W<H;L=port?6.6:clamp(7.4*W/H,11,16);const hh=H-(port?235:120);gap=port?clamp((hh/W*(L+2.4)-2.6)/(lanes*.8),2.5,3.5):2.7}
+// Hand the old room's graphics memory back once the new one is on screen (so shaders are reused).
+// Geometry and materials marked keep belong to the characters, which every room shares.
+const old=[];
+function release(){while(old.length){const r=old.pop();r.g.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose();const m=o.material;if(m&&!m.userData.keep){m.map?.dispose();m.dispose()}if(o.isLight)o.dispose?.()})}}
 function build(){
-  if(rm){sc.remove(rm.g);rm.g.traverse(o=>{if(o.isMesh&&o.material.map)o.material.map.dispose()});rm.key.shadow.map?.dispose()}
+  if(rm){sc.remove(rm.g);old.push(rm)}
   layout();rm=room({lanes:S.cfg.lanes,kinds:S.cfg.kinds,L,gap,venue:S.cfg.venue});sc.add(rm.g);const V=venue(S.cfg.venue);sc.background=new T.Color(V.a).multiplyScalar(.4);
   if(!otter){otter=animal('otter');otter.scale.setScalar(1.4);sc.add(otter)}
 }
@@ -40,8 +40,9 @@ function frame(){ // fit the whole bar between the score and the buttons
   for(let i=0;i<30;i++){cam.position.copy(tgt).addScaledVector(d,dist);cam.lookAt(tgt);cam.updateMatrixWorld();let a=9,b=-9,c=9,e=-9;for(const p of pts){v.set(...p).project(cam);a=Math.min(a,v.x);b=Math.max(b,v.x);c=Math.min(c,v.y);e=Math.max(e,v.y)}
     const L0=xl+padX,R0=xr-padX,k=Math.tan(cam.fov*Math.PI/360)*dist,ex=(a+b)/2-(L0+R0)/2,ey=(c+e)/2-(yt+yb)/2;tgt.x+=ex*k*cam.aspect;tgt.y+=ey*k*Math.cos(pitch);tgt.z-=ey*k*Math.sin(pitch);
     dist*=1+(Math.max((b-a)/(R0-L0),(e-c)/(yt-yb))-1)*.7}
+  if(!isFinite(cam.position.x+cam.position.y+cam.position.z))cam.position.set(0,20,24),cam.lookAt(0,0,0);
   camP.copy(cam.position)}
-function size(){W=innerWidth;H=innerHeight;cam.aspect=W/H;cam.updateProjectionMatrix();const pr=Math.min(devicePixelRatio||1,STEPS[q]);rn.shadowMap.enabled=q<2;sc.traverse(o=>{if(o.material)o.material.needsUpdate=true});rn.setPixelRatio(pr);rn.setSize(W,H);comp.setPixelRatio(pr);comp.setSize(W,H);bloom.setSize(W*pr/2,H*pr/2)}
+function size(){W=Math.max(innerWidth,200);H=Math.max(innerHeight,200);cam.aspect=W/H;cam.updateProjectionMatrix();const pr=Math.min(devicePixelRatio||1,STEPS[q]);rn.shadowMap.enabled=q<2;sc.traverse(o=>{if(o.material)o.material.needsUpdate=true});rn.setPixelRatio(pr);rn.setSize(W,H);}
 const gs=()=>W<H?1.42:1.3;
 const X=t=>-L/2+t*L;
 
@@ -59,7 +60,7 @@ let hintT;function hint(t,ms=3600){$('hint').textContent=t;$('hint').classList.a
 // ---- game
 const S={mode:'title',n:0,cfg:night(0),score:0,hearts:4,combo:1,meter:0,encore:0,lane:1,at:1,goal:1,guests:[],glasses:[],tips:[],made:0,done:0,next:0,time:0,told:{}};
 const tell=(k,t)=>{if(S.n===0&&!S.told[k]){S.told[k]=1;hint(t)}};
-function clear(){for(const a of['guests','glasses','tips']){S[a].forEach(o=>sc.remove(o.m));S[a]=[]}if(show){show.all.forEach(o=>sc.remove(o));show=null;pts.material.size=.17}$('fin').className=''}
+function clear(){for(const a of['guests','glasses','tips']){S[a].forEach(o=>sc.remove(o.m));S[a]=[]}if(show){show.all.forEach(o=>sc.remove(o));show.cf.geometry.dispose();show.cf.material.dispose();show.cf.dispose();show=null;pts.material.size=.17}$('fin').className=''}
 let show=null;
 function begin(n,fresh){
   clear();if(fresh){S.score=0;S.hearts=4}else S.hearts=Math.min(4,S.hearts+1);
@@ -154,7 +155,7 @@ let paused=false;function pause(v){if(S.mode!=='play'&&v)return;paused=v;$('paus
 let beatN=0,lastB=0,slow=0,fr=0;
 function draw(t,dt){
   const b=snd.phase();if(b<lastB)beatN++;lastB=b;const k=Math.sin(b*Math.PI);rm.up.forEach(f=>f(t,b,beatN));document.documentElement.style.setProperty('--b',Math.max(0,1-Math.min(b,1-b)*4).toFixed(2));
-  if(show){party(t,dt,b,k);sparks(dt);q?rn.render(sc,cam):comp.render();return}
+  if(show){party(t,dt,b,k);sparks(dt);rn.render(sc,cam);return}
   const u=otter.userData,out=S.at<.97;if(S.hop>0)S.hop-=dt;S.pour=(S.pour||0)-dt;const tx=out?X(S.at):L/2+.78,tz=rm.zs[Math.min(S.lane,rm.zs.length-1)]+(out?.95:.05),e=1-Math.exp(-dt*(out?22:26));
   otter.position.x=lerp(otter.position.x,tx,e);otter.position.z=lerp(otter.position.z,tz,e);const run=Math.abs(S.goal-S.at)>.01;otter.position.y=run?Math.abs(Math.sin(t*17))*.13:Math.max(0,S.hop||0)*1.6+k*.03;
   const ry=run?(S.goal<S.at?-1.35:1.35):out?-.2:-.95;otter.rotation.y=lerp(otter.rotation.y,ry,.25);u.h.rotation.z=Math.sin((beatN+b)*Math.PI)*.07;const po=S.pour>0?1:0;u.r.rotation.x=lerp(u.r.rotation.x,po?-1.9:run?Math.sin(t*17)*.9:-.7,.4);u.l.rotation.x=lerp(u.l.rotation.x,run?-Math.sin(t*17)*.9:-.7,.4);
@@ -167,11 +168,23 @@ function draw(t,dt){
   for(const o of S.glasses)if(!o.held){o.m.position.set(X(o.t),1.06,rm.zs[o.lane]);o.m.rotation.z=o.v<0?.06:-.03}
   for(const o of S.tips){o.m.position.set(X(o.t),1.42+Math.sin(t*4)*.06,rm.zs[o.lane]);o.m.rotation.y=t*3;o.m.visible=o.l>2||Math.sin(t*22)>0}
   sparks(dt);if(shake>0){shake-=dt;cam.position.copy(camP).add(v3.set((R()-.5)*shake,(R()-.5)*shake,0))}else cam.position.copy(camP);
-  q?rn.render(sc,cam):comp.render()}
+  rn.render(sc,cam)}
+// ---- if the phone takes the picture away, freeze the game and bring it back
+let lost=false,idle=0,lostT;
+$('c').addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;hint('Bringing the picture back…',6000);clearTimeout(lostT);lostT=setTimeout(rescue,2500)});
+$('c').addEventListener('webglcontextrestored',()=>{clearTimeout(lostT);lost=false;light();size();if(show){const n=S.n;finale(n%8===7?n+1:0)}else{build();frame()}last=performance.now()});
+function rescue(){ // the phone would not give it back: reload, and carry on from the same night and score
+  if(!lost)return;if(document.hidden){lostT=setTimeout(rescue,1500);return}
+  try{if(['play','wait','won'].includes(S.mode))sessionStorage.setItem('otter-resume',JSON.stringify({n:S.mode==='won'?S.n+1:S.n,score:S.score,hearts:S.hearts}))}catch{}
+  location.reload()}
+function resume(){let r;try{r=JSON.parse(sessionStorage.getItem('otter-resume'));sessionStorage.removeItem('otter-resume')}catch{}
+  if(r)panel('Welcome back',`Your phone cleared the picture, but your ${r.score.toLocaleString('en-GB')} points are safe. This night starts again.`,`Back to night ${r.n+1}`,()=>{snd.start();S.score=r.score;S.hearts=Math.max(0,r.hearts-1);go2(r.n,false)})}
 let last=performance.now();
-function loop(now){requestAnimationFrame(loop);const raw=(now-last)/1000;last=now;if(paused||document.hidden)return;const dt=Math.min(raw,.05);
+function loop(now){requestAnimationFrame(loop);const raw=(now-last)/1000;last=now;if(document.hidden||lost)return;if(paused){if(++idle%30===0)rn.render(sc,cam);return}const dt=Math.min(raw,.05);
   if(S.mode==='play'){step(dt)}else if(S.mode==='title')for(const g of S.guests)if((g.t+=.02*dt)>.85)g.t=-.05;
-  draw(now/1000,dt);if(raw<.2){slow=lerp(slow,raw,.04);if(++fr>90&&slow>.0225){if(q<STEPS.length-1){q++;size();frame()}fr=0}}}
+  if(old.length&&fr++>1)release();
+  if(raw<.2){slow=lerp(slow,raw,.04);if(++fr>90&&slow>.0225){if(q<STEPS.length-1){q++;size();frame()}fr=0}}
+  draw(now/1000,dt)}
 
 // ---- controls
 for(let k=0;k<3;k++){const c=$('d'+k).querySelector('canvas');icon(c.getContext('2d'),k,k?64:58,68,1.12);$('d'+k).addEventListener('pointerdown',e=>{e.preventDefault();serve(k)});$('d'+k).addEventListener('click',e=>{if(e.detail===0)serve(k)})}
@@ -189,6 +202,7 @@ $('play').onclick=()=>{snd.start();go2(0,true)};$('home').onclick=()=>{snd.duck(
 $('snd').onclick=()=>{snd.start();const o=snd.toggle();$('snd').setAttribute('aria-pressed',o);$('snd').setAttribute('aria-label',o?'Sound on':'Sound off')};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(S.mode==='play')pause(true);else snd.sleep(true)}else if(!paused)snd.sleep(false)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()});$('ver').textContent='Version '+VERSION;fresh();
-addEventListener('resize',()=>{size();if(rm){build();frame()}});document.addEventListener('contextmenu',e=>e.target.closest('button,canvas')&&e.preventDefault());
-Promise.race([document.fonts?.load('40px Limelight').catch(()=>{}),new Promise(r=>setTimeout(r,1500))]).then(()=>{size();title();requestAnimationFrame(loop)}).catch(e=>{$('err').hidden=false;console.error(e)});
+// phones fire resize whenever a toolbar slides, so only rebuild when the shape really changes
+addEventListener('resize',()=>{if(innerWidth<50||innerHeight<50||innerWidth===W&&innerHeight===H)return;size();if(rm){const l=L,g=gap;layout();const l2=L,g2=gap;if(Math.abs(l2-l)>.3||Math.abs(g2-g)>.12)build();else{L=l;gap=g}frame()}});document.addEventListener('contextmenu',e=>e.target.closest('button,canvas')&&e.preventDefault());
+Promise.race([document.fonts?.load('40px Limelight').catch(()=>{}),new Promise(r=>setTimeout(r,1500))]).then(()=>{size();title();resume();requestAnimationFrame(loop)}).catch(e=>{$('err').hidden=false;console.error(e)});
 window.velvetOtter={finale,win,go2,show:()=>show,save,title,snd,q:v=>{q=v;size();frame()},S,serve,go,move,encore,step,begin,rn}; // for testing in the console

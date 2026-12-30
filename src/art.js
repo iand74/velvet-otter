@@ -13,7 +13,7 @@ const S=(r)=>new T.SphereGeometry(r,20,14),C=(a,b,h)=>new T.CylinderGeometry(a,b
 const fur=new T.MeshStandardMaterial({vertexColors:true,roughness:.6,envMapIntensity:.55});
 fur.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','outgoingLight+=vec3(1.,.8,.55)*pow(1.-saturate(dot(normalize(normal),normalize(vViewPosition))),3.5)*.4;\n#include <opaque_fragment>')};
 // a dark outline keeps every character crisp against the room
-const inkM=new T.MeshBasicMaterial({color:'#16080f',side:T.BackSide});inkM.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','vec3 transformed=position+normalize(normal)*.022;')};
+const inkM=new T.MeshBasicMaterial({color:'#16080f',side:T.BackSide});fur.userData.keep=inkM.userData.keep=true;inkM.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','vec3 transformed=position+normalize(normal)*.022;')};
 const eyes=(x,y,z,r=.055)=>[-1,1].flatMap(s=>[part(S(r),'#120b10',[s*x,y,z],[0,0,0],[1,1.2,.7]),part(S(r*.36),'#ffffff',[s*x+.018,y+.025,z+r*.62])]);
 const cache={};
 const KINDS={
@@ -37,6 +37,7 @@ const KINDS={
 export const GUESTS=['fox','frog','heron','hedgehog','badger','rabbit'];
 export function animal(k){
   if(!cache[k]){const d=KINDS[k]();cache[k]={b:mergeGeometries(d.body),h:mergeGeometries(d.head),a:mergeGeometries([part(P(.075,.26),d.sleeve,[0,-.15,0]),part(S(.095),d.arm,[0,-.36,0])])}}
+  for(const q of Object.values(cache[k]))q.userData.keep=true;
   const c=cache[k],g=new T.Group(),m=q=>{const o=new T.Mesh(q,fur);o.castShadow=true;o.add(new T.Mesh(q,inkM));return o};
   const b=m(c.b),h=m(c.h),l=m(c.a),r=m(c.a);h.position.y=1.13;h.scale.setScalar(1.2);l.position.set(-.33,.95,.05);r.position.set(.33,.95,.05);l.rotation.z=-.35;r.rotation.z=.35;
   g.add(b,h,l,r);g.userData={h,l,r,b};return g}
